@@ -63,20 +63,21 @@
   & .UrlBar-AddressField:focus-within {
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--colorHighlightBg) 62%, transparent);
   }
-  @media (min-width: 930px) {
-    & .UrlBar-AddressField > .toolbar-insideinput { min-width: 50px; }
+  /* Vivaldi swaps the fragments for the input on focus. Keep both aligned. */
+  @media (min-width: 650px) {
+    & .UrlBar-AddressField > .toolbar-insideinput { min-width: 52px; }
     & .UrlBar-AddressField > .toolbar-insideinput:last-child { justify-content: flex-end; }
   }
-  & .UrlBar-AddressField:not(:focus-within) :is(.UrlFragment-Wrapper, .UrlBar-UrlField) {
+  & .UrlBar-AddressField :is(.UrlFragment-Wrapper, .UrlBar-UrlField) {
     width: 100%;
+    height: 100%;
     text-align: center;
     padding-inline: 3px;
+    font: inherit;
+    line-height: 31px; /* 33px field minus the two borders */
     --HighlightColor: var(--sv-ink);
     --LowlightColor: var(--sv-muted);
   }
-  /* Keep subdomains, port, site info and the full editable URL available. */
-  & .UrlBar-AddressField:not(:focus-within) .UrlFragments:not(.UrlFragment-Wrapper--Clickable)
-      > :has(.UrlFragment-HostFragment-Basedomain) ~ * { display: none; }
 
   /* Let the strip fill the space between the pins and the fixed footer.
      Vivaldi's inline max-height assumes 31px rows and a multi-line pin grid. */
@@ -169,13 +170,16 @@
     background: var(--sv-line);
     opacity: 1;
   }
-  & #tabs-container .tab-position .tab.pinned {
-    border-radius: 9px !important;
-    background: var(--sv-hover) !important;
-    box-shadow: inset 0 0 0 1px var(--sv-edge) !important;
-  }
   & #tabs-container .tab-position .tab:is(:hover, [data-sv-hover]) {
     background: var(--sv-hover) !important;
+  }
+  & #tabs-container .tab-position .tab.pinned {
+    border-radius: 9px !important;
+    background: transparent !important;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sv-ink) 8%, transparent) !important;
+    &:is(:hover, [data-sv-hover], .active, .marked) {
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sv-ink) 30%, transparent) !important;
+    }
   }
   & #tabs-container .tab[data-sv-hover]:not(.pinned, .button-off, .tab-small) .tab-header button.close {
     display: flex;
@@ -263,7 +267,9 @@
       inset: 0;
       z-index: 1;
       pointer-events: none;
-      box-shadow: inset 0 0 0 1px var(--sv-line);
+      /* Only draw along the toolbar and sides occupied by browser chrome. */
+      border: solid var(--sv-line);
+      border-width: 1px min(1px, var(--sv-br)) 0 min(1px, var(--sv-bl));
       border-radius: var(--sv-corners);
     }
   }

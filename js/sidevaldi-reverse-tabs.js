@@ -170,8 +170,8 @@
     pins.sort((a, b) => a.y - b.y || a.x - b.x);
     let x = 0;
     for (const pin of pins) {
-      positions.set(pin.row, ['svX', x + 3]);
-      x += pin.width + 6;
+      positions.set(pin.row, ['svX', x + 2]);
+      x += pin.width + 4;
     }
     positions.set(group, ['svWidth', x]);
   }

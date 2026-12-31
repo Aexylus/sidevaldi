@@ -16,7 +16,7 @@ Choose **Settings → Tabs → Tab Bar Position → Left** or **Right**. The lay
 
 ![Vivaldi homepage with Sidevaldi’s right sidebar, the panel hidden and the lower left corner flush](docs/screenshots/right-sidebar.png)
 
-- Grouped pins stay in one row at the top, in Vivaldi’s original order. Six fit at the default width. Use the mouse wheel over the pins or scroll sideways to reach the rest. Turning off the pinned group keeps Vivaldi’s vertical pins above the regular list.
+- Grouped pins stay in one row at the top, in Vivaldi’s original order. Six fit at the default width with 4 px gaps. Inactive pins are transparent with a thin outline that brightens on hover. Use the mouse wheel over the pins or scroll sideways to reach the rest. Turning off the pinned group keeps Vivaldi’s vertical pins above the regular list.
 - Regular tabs appear in reverse order with 24 px pills, 1 px gaps, 12 px titles and 14 px favicons. Accordion stacks move together and retain their internal order.
 - To close several regular tabs, keep the pointer over **×** and click again as each new tab moves into place.
 - Drop a link on the highlighted center of a regular tab to open it there. Drag between tabs, above the newest tab or below the oldest tab to see a line where the new tab will appear.
@@ -24,7 +24,7 @@ Choose **Settings → Tabs → Tab Bar Position → Left** or **Right**. The lay
 
 The installer sets a 224 px tab bar and enables Vivaldi’s compact spacing, which also affects other toolbars. Drag the inner edge of the tab bar to resize it. You can change the spacing in **Settings → Appearance**.
 
-The panel rail keeps its own position. Press **F4** to toggle it. The page and its thin inset outline have rounded top corners. Each bottom corner is rounded only when tabs or a visible panel sit beside it.
+The panel rail keeps its own position. Press **F4** to toggle it. The page has rounded top corners and a thin line along the top toolbar. Each side gets a line and a rounded bottom corner only when tabs or a visible panel sit beside it. The bottom edge stays flush.
 
 | Tab bar | Panel hidden | Panel on the left | Panel on the right |
 | --- | --- | --- | --- |
@@ -86,9 +86,9 @@ For standalone installs, a sibling `User Data` folder or a `stp.viv` marker in t
 Keep this folder in place because Vivaldi reads the CSS directly from it. The scripts need write access to the selected application and data directories.
 
 - `theme/sidevaldi-theme.json` supplies the editable preset.
-- `css/sidevaldi.css` styles the frame, tabs and native controls. Focus the address field to see and edit the full URL.
+- `css/sidevaldi.css` styles the frame, tabs and native controls. The address stays centered while you edit. Click to place the caret, drag to select part of the URL or press **Ctrl+L** to select it all.
 - `js/sidevaldi-reverse-tabs.js` reverses regular rows visually and maps link drops to native tab positions. Pinned tabs stay first in both layouts. Accordion stacks move as groups. Vivaldi controls tab reordering, keyboard navigation and second-level stacks.
-- `install.ps1` enables CSS mods, sets the CSS folder and selects Status Info Overlay. Tabs default to the left unless already on the right. Panel preferences stay untouched. To add the VPN button back, use Vivaldi’s toolbar editor.
+- `install.ps1` enables CSS mods, sets the CSS folder and selects Status Info Overlay. It enables full URLs in the address bar and turns off automatic selection on click. Tabs default to the left unless already on the right. Panel preferences stay untouched. To add the VPN button back, use Vivaldi’s toolbar editor.
 - `uninstall.ps1` removes the marked script and added preset, restores the CSS flag and restores settings that still match the installed values. Original window files and the settings record are kept under `User Data\Sidevaldi` during installation. Window backups remain after removal.
 
 ## Updating
