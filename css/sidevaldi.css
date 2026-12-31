@@ -33,6 +33,13 @@
     color: var(--sv-ink);
   }
 
+  /* Vivaldi's transparent bottom border puts an extra pixel below the field.
+     Give that pixel to the space above the whole row instead. */
+  &.address-top .mainbar { border-bottom-width: 0; }
+  &.address-top .toolbar-addressbar.toolbar-visible { padding-top: 1px; }
+  &:not(.density-on) .toolbar-mainbar { min-height: 42px; }
+  & .toolbar-mainbar > .window-buttongroup.on-mainbar { height: 100%; }
+
   /* Keep the titlebar draggable around the native controls. */
   & .mainbar, & .toolbar-mainbar, & .toolbar-mainbar > .toolbar-spacer-flexible {
     -webkit-app-region: drag;
@@ -81,7 +88,6 @@
 
   /* Let the strip fill the space between the pins and the fixed footer.
      Vivaldi's inline max-height assumes 31px rows and a multi-line pin grid. */
-  &:not(.density-on) .toolbar-mainbar { min-height: 42px; }
   & #tabs-container {
     min-width: 0;
     & > .resize {
@@ -316,10 +322,16 @@
   &.tabs-left, &:has(#panels-container.left:is(.icons, .expanded, .button)) { --sv-bl: 10px; }
   &.tabs-right, &:has(#panels-container.right:is(.icons, .expanded, .button)) { --sv-br: 10px; }
   --sv-corners: 10px 10px var(--sv-br) var(--sv-bl);
+  /* Let the page shadow reach the toolbar. #main still clips at the window edges. */
+  &:not(.fullscreen, .minimal-ui) #main > .inner {
+    overflow: clip;
+    overflow-clip-margin: 16px;
+  }
   &:not(.fullscreen, .minimal-ui) #webview-container {
     & #webpage-stack {
       border-radius: var(--sv-corners);
       overflow: clip;
+      box-shadow: 0 0 10px rgb(0 0 0 / 24%), 0 1px 4px rgb(0 0 0 / 16%);
     }
     &::after {
       content: "";
