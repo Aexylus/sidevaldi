@@ -19,7 +19,7 @@ Choose **Settings → Tabs → Tab Bar Position → Left** or **Right**. The lay
 - Grouped pins stay in one row at the top, in Vivaldi’s original order. Six fit at the default width. Use the mouse wheel over the pins or scroll sideways to reach the rest. Turning off the pinned group keeps Vivaldi’s vertical pins above the regular list.
 - Regular tabs appear in reverse order with 24 px pills, 1 px gaps, 12 px titles and 14 px favicons. Accordion stacks move together and retain their internal order.
 - To close several regular tabs, keep the pointer over **×** and click again as each new tab moves into place.
-- Drag a link over a tab to highlight the tab that will open it. Over empty space, a line shows where Vivaldi will add a new tab. A dashed outline indicates a new tab stack.
+- Drop a link on the highlighted center of a regular tab to open it there. Drag between tabs, above the newest tab or below the oldest tab to see a line where the new tab will appear.
 - The bottom row has three 28 px buttons, **Workspaces → Tabs (down arrow) → New Tab (+)**. Back, Forward and Reload sit immediately before the centered address field. A second New Tab button sits immediately after it.
 
 The installer sets a 224 px tab bar and enables Vivaldi’s compact spacing, which also affects other toolbars. Drag the inner edge of the tab bar to resize it. You can change the spacing in **Settings → Appearance**.
@@ -48,7 +48,9 @@ The default gradient runs from slate `#2c323d` to charcoal `#1f2126`. The two co
 
 ## Install or remove
 
-Exit Vivaldi completely. Open Windows PowerShell 5.1 (`powershell`, built into Windows) or PowerShell 7+ (`pwsh`) in this folder.
+Download the latest `sidevaldi-v*.zip` from [Releases](https://github.com/Aexylus/sidevaldi/releases/latest) and extract it to a permanent location. Alternatively, run `git clone https://github.com/Aexylus/sidevaldi.git`.
+
+Exit Vivaldi completely. Open Windows PowerShell 5.1 (`powershell`, built into Windows) or PowerShell 7+ (`pwsh`) in the extracted or cloned `sidevaldi` folder containing `install.ps1`.
 
 **Install**
 
@@ -85,13 +87,15 @@ Keep this folder in place because Vivaldi reads the CSS directly from it. The sc
 
 - `theme/sidevaldi-theme.json` supplies the editable preset.
 - `css/sidevaldi.css` styles the frame, tabs and native controls. Focus the address field to see and edit the full URL.
-- `js/sidevaldi-reverse-tabs.js` mirrors regular rows visually. Pinned tabs stay first in both layouts. Accordion stacks move as groups. Vivaldi controls dragging, tab indices, keyboard navigation and second-level stacks.
+- `js/sidevaldi-reverse-tabs.js` reverses regular rows visually and maps link drops to native tab positions. Pinned tabs stay first in both layouts. Accordion stacks move as groups. Vivaldi controls tab reordering, keyboard navigation and second-level stacks.
 - `install.ps1` enables CSS mods, sets the CSS folder and selects Status Info Overlay. Tabs default to the left unless already on the right. Panel preferences stay untouched. To add the VPN button back, use Vivaldi’s toolbar editor.
 - `uninstall.ps1` removes the marked script and added preset, restores the CSS flag and restores settings that still match the installed values. Original window files and the settings record are kept under `User Data\Sidevaldi` during installation. Window backups remain after removal.
 
 ## Updating
 
-After a **Vivaldi update**, exit Vivaldi completely and rerun `.\install.ps1` to patch the new version’s `window.html` and install the tab script. For a **Sidevaldi update**, close Vivaldi, pull the latest files with `git pull` or replace the downloaded files, then rerun `.\install.ps1`. Reuse any installation or profile options you supplied originally.
+After a **Vivaldi update**, exit Vivaldi completely and rerun `.\install.ps1` to patch the new version’s `window.html` and install the tab script.
+
+For a **Sidevaldi update**, close Vivaldi and download the latest `sidevaldi-v*.zip` from [Releases](https://github.com/Aexylus/sidevaldi/releases/latest). Extract it and copy the contents of its `sidevaldi` folder over your existing installation folder. If you cloned the repository, run `git pull` instead. Rerun `.\install.ps1` with the same installation or profile options you supplied originally.
 
 Reinstalling reapplies the layout and selects Sidevaldi again. It keeps right-side tabs and your preset edits. If **Accent** and **Background** still match the old defaults (`#667eaa` and `#202124`), the installer updates both and raises the old 75% saturation limit to 100%. Changing either color protects the pair. A custom window color stays in place.
 

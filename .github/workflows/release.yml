@@ -1,0 +1,45 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to release (for example, v1.0.0)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency: release-${{ inputs.tag || github.ref_name }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - name: Check out the tagged version
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+
+      - name: Package Sidevaldi
+        run: |
+          [[ "$TAG" == v* && "$TAG" != */* ]] || { echo "Expected a version tag like v1.0.0"; exit 1; }
+          git archive --format=zip --prefix=sidevaldi/ --output="sidevaldi-$TAG.zip" HEAD -- \
+            css/sidevaldi.css js/sidevaldi-reverse-tabs.js theme/sidevaldi-theme.json \
+            install.ps1 uninstall.ps1 README.md LICENSE
+
+      - name: Publish release archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" >/dev/null; then
+            gh release upload "$TAG" "sidevaldi-$TAG.zip" --clobber
+          else
+            gh release create "$TAG" "sidevaldi-$TAG.zip" --verify-tag --generate-notes
+          fi

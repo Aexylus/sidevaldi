@@ -3,17 +3,19 @@
   const bar = '#tabs-tabbar-container:is(.left, .right) #tabs-container';
   const tab = bar + ' .tab-position';
   const pitch = 25; // --Height in sidevaldi.css includes the 1px gap.
+  const pinGap = 6;
+  const separatorPref = 'vivaldi.tabs.show_separator';
+  let showSeparator = true;
+  window.vivaldi?.prefs?.get(separatorPref).then(pref => { showSeparator = pref.value; });
+  window.vivaldi?.prefs?.onChanged.addListener((path, pref) => {
+    if (path === separatorPref) showSeparator = pref.value;
+  });
   let container, pins, frame, press, dragging = false;
   const schedule = () => { frame ??= requestAnimationFrame(update); };
   const resize = new ResizeObserver(schedule);
   const layout = new MutationObserver(schedule);
   let pointer, hovered, dropTarget, dropTimer;
-  const placementPref = 'vivaldi.tabs.new_placement';
-  let placement;
-  window.vivaldi?.prefs?.get(placementPref).then(pref => { placement = pref.value; });
-  window.vivaldi?.prefs?.onChanged.addListener((path, pref) => {
-    if (path === placementPref) placement = pref.value;
-  });
+  let visualBlocks;
 
   function setHover(next) {
     if (hovered === next) return;
@@ -43,28 +45,106 @@
     if (target) target.dataset.svDrop = mode;
   }
 
-  // Vivaldi reserves .tab-yield-space for dragged tabs. A URL navigates the
-  // hovered tab or opens at the configured new-tab position on empty space.
-  // Only paint the destination. Leave activation and the drop to Vivaldi.
-  function previewURL(event) {
+  // Use the same visual blocks for hit testing and insertion. Accordion
+  // members keep their native order, so only the outer edges are gaps.
+  function urlTarget(event) {
     const types = event.dataTransfer?.types;
-    if (dragging || !container?.contains(event.target) ||
-        !types?.some(type => type === 'text/uri-list' || type === 'text/plain') ||
-        types.includes('vivaldi/x-tab-entries') || types.includes('Files')) return showDrop();
-    clearPointer();
-    const wrapper = event.target.closest('.tab-wrapper');
-    if (wrapper) return showDrop(wrapper, 'tab');
+    if (dragging || !visualBlocks || !container?.contains(event.target) ||
+        !types?.some(type => ['text/uri-list', 'url', 'text/plain'].includes(type.toLowerCase())) ||
+        types.includes('vivaldi/x-tab-entries') || types.includes('Files') ||
+        event.target.closest('.is-pinned, .in-pinbox, .pinned-group, .tab.pinned')) return;
     const strip = event.target.closest('.tab-strip');
-    if (!strip) return showDrop();
+    if (!strip || strip !== container.querySelector('.tab-strip')) return;
 
-    const active = strip.querySelector('.tab-wrapper.active');
-    if (active && placement === 'openintabstackwithrelated') return showDrop(active, 'stack');
-    if (active && placement !== 'alwayslast') return showDrop(active, 'above');
-    // The last native tab is at the top. After a pin, insert at the bottom.
-    const rows = strip.querySelectorAll('.tab-position[data-sv-y] .tab-wrapper');
-    if (!rows.length) return showDrop(strip, 'above');
-    if (placement === 'alwayslast') showDrop(rows[rows.length - 1], 'above');
-    else showDrop(rows[0], 'below');
+    const y = event.clientY;
+    const origin = strip.getBoundingClientRect().top - strip.scrollTop;
+    if (!visualBlocks.length) {
+      // Vivaldi only renders the separator once a regular tab exists.
+      const lastPin = Array.from(strip.querySelectorAll('.tab-position.is-pinned')).at(-1);
+      const gap = lastPin ? lastPin.getBoundingClientRect().bottom - origin + (showSeparator ? 18 : 0)
+        : pins ? pinGap : 0;
+      return { strip, gap };
+    }
+
+    let upper, gap;
+    for (const block of visualBlocks) {
+      const first = block[0], last = block.at(-1);
+      const rect = first.row.getBoundingClientRect();
+      const bottom = first === last ? rect.bottom : last.row.getBoundingClientRect().bottom;
+      const edge = rect.height / 4;
+      if (y < rect.top + edge) {
+        if (!upper) gap = rect.top - origin;
+        return { strip, gap, anchor: upper || first.wrapper.id, latest: !upper };
+      }
+      if (y < bottom - edge) {
+        const wrapper = event.target.closest('.tab-wrapper');
+        if (wrapper) return { wrapper };
+      }
+      upper = first.wrapper.id;
+      gap = bottom - origin;
+    }
+    return { strip, gap, anchor: upper };
+  }
+
+  function previewURL(event) {
+    const target = urlTarget(event);
+    if (!target) return showDrop();
+    clearPointer();
+    if (target.wrapper) return showDrop(target.wrapper, 'tab');
+    showDrop(target.strip, Math.round(target.gap) + 'px');
+    // Vivaldi otherwise activates the tab under the gap after a short hover.
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = event.dataTransfer.effectAllowed === 'link' ? 'link' : 'copy';
+  }
+
+  // Drag data is protected until drop. Leave searches, files and other
+  // non-link payloads to Vivaldi, even when they advertise text/plain.
+  function droppedURLs(data) {
+    const list = data.getData('text/uri-list') || data.getData('URL');
+    const urls = list ? list.split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith('#'))
+      : [data.getData('text/plain').trim()];
+    return urls.every(s => /^(https?|ftp|file):\/\//i.test(s) && URL.canParse(s)) ? urls : [];
+  }
+
+  async function insertURLs({ anchor, latest }, urls) {
+    const tabs = await chrome.tabs.query({ currentWindow: true });
+    const metadata = tab => JSON.parse(tab.vivExtData || '{}');
+    let neighbor;
+    if (anchor) {
+      // Regular wrappers have tab-<id>, collapsed stacks tab-<group UUID>.
+      const id = anchor.slice(4);
+      const member = tabs.find(t => t.id === Number(id));
+      const group = member ? metadata(member).group : id;
+      const block = group ? tabs.filter(t => metadata(t).group === group) : [member];
+      neighbor = latest ? block.at(-1) : block[0];
+      if (!neighbor) return;
+    }
+    const source = neighbor || tabs.find(t => t.active);
+    const { windowId } = source;
+    const { workspaceId } = metadata(source);
+    const index = neighbor ? neighbor.index + (latest ? 1 : 0)
+      : (tabs.findLast(t => t.pinned)?.index ?? -1) + 1;
+    // Reuse the index so multiple links appear in visual order.
+    for (const [i, url] of urls.entries()) {
+      await chrome.tabs.create({ windowId, workspaceId, index, url, active: i === 0 });
+    }
+  }
+
+  function dropURL(event) {
+    const target = urlTarget(event);
+    endDrag();
+    if (!target) return;
+    // Native center drops know which member of a stack to navigate. In 8.3
+    // a plain-text URL alone can be ignored on an ordinary tab.
+    const tabId = Number(target.wrapper?.id.slice(4));
+    if (target.wrapper && (!tabId || event.dataTransfer.getData('text/uri-list'))) return;
+    const urls = droppedURLs(event.dataTransfer);
+    if (!urls.length) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const action = target.wrapper ? chrome.tabs.update(tabId, { url: urls[0] }) : insertURLs(target, urls);
+    action.catch(error => console.error('Sidevaldi URL drop failed', error));
   }
 
   function trackPointer(event) {
@@ -107,7 +187,7 @@
       if (!arrow && (!wrapper || wrapper.querySelector('.tab.pinned'))) continue;
       const y = pixels(row, '--PositionY'), height = pixels(row, '--Height');
       if (!Number.isFinite(y + height) || height <= 0) return;
-      const part = { row, y, height: arrow ? height : pitch };
+      const part = { row, wrapper, y, height: arrow ? height : pitch };
       // Reverse whole stacks. Within a stack the arrow follows its last member.
       if (arrow) {
         if (!accordion) return;
@@ -121,16 +201,18 @@
         blocks.push([part]);
       }
     }
-    if (accordion || !blocks.length) return;
+    if (accordion) return;
+    if (!blocks.length) return [];
     // Preserve the native offset for vertical pins, including their separator.
     blocks.sort((a, b) => a[0].y - b[0].y);
-    let top = groupedPins ? 6 : blocks[0][0].y;
+    let top = groupedPins ? pinGap : blocks[0][0].y;
     for (const block of blocks.reverse()) {
       for (const part of block) {
         positions.set(part.row, ['svY', top]);
         top += part.height;
       }
     }
+    return blocks;
   }
 
   function update() {
@@ -167,9 +249,8 @@
     const positions = new Map();
     const strip = container.querySelector('.tab-strip');
     if (pins) packPins(pins, positions);
-    if (!dragging && strip && !container.querySelector('.tab-yield-space')) {
-      packTabs(strip, positions.has(pins), positions);
-    }
+    visualBlocks = !dragging && strip && !container.querySelector('.tab-yield-space')
+      ? packTabs(strip, positions.has(pins), positions) : undefined;
     for (const el of container.querySelectorAll('[data-sv-y], [data-sv-x], [data-sv-width]')) {
       for (const key of ['svY', 'svX', 'svWidth']) {
         if (key in el.dataset && positions.get(el)?.[0] !== key) delete el.dataset[key];
@@ -224,9 +305,11 @@
   }, true);
   for (const type of ['dragenter', 'dragover']) window.addEventListener(type, previewURL, true);
   window.addEventListener('dragleave', e => {
-    if (dropTarget && !container?.contains(e.relatedTarget)) showDrop();
+    const strip = dropTarget?.closest('.tab-strip');
+    if (strip && !strip.contains(e.relatedTarget)) showDrop();
   }, true);
-  for (const type of ['mouseup', 'dragend', 'drop']) window.addEventListener(type, endDrag, true);
-  window.addEventListener('blur', schedule);
+  window.addEventListener('drop', dropURL, true);
+  for (const type of ['mouseup', 'dragend']) window.addEventListener(type, endDrag, true);
+  window.addEventListener('blur', () => { showDrop(); schedule(); });
   schedule();
 })();
