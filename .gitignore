@@ -1,0 +1,12 @@
+# Local agent / tooling metadata
+.claude/
+.codex/
+.research/
+graphify-out/
+AGENTS.md
+.gitattributes
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
+*.tmp

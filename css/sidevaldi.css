@@ -1,0 +1,257 @@
+/* One background behind all three chrome surfaces. With no window override
+   Vivaldi resolves --browserBackgroundColor to the theme's Background. */
+#browser.win:is(.tabs-left, .tabs-right):not(.is-settingspage, .first-start, .inner) {
+  --sv-base: color-mix(in srgb, var(--browserBackgroundColor, var(--colorBg)) 85%, var(--colorBg));
+  --sv-tint: color-mix(in oklab, var(--sv-base) 79%, var(--colorAccentBg));
+  --sv-glow: color-mix(in oklab, var(--sv-tint) 95%, var(--colorFg));
+  --sv-depth: oklch(from var(--sv-base) calc(l * .96) c h);
+  --sv-origin: 0%;
+  --sv-angle: 135deg;
+  --sv-ink: var(--colorFg);
+  --sv-muted: color-mix(in srgb, var(--sv-ink) 70%, var(--sv-base));
+  --sv-hover: color-mix(in srgb, var(--sv-ink) 7%, transparent);
+  --sv-active: color-mix(in srgb, var(--sv-ink) 11%, transparent);
+  --sv-line: color-mix(in srgb, var(--sv-ink) 9%, transparent);
+  --sv-edge: color-mix(in srgb, var(--sv-ink) 5%, transparent);
+  --sv-pill: color-mix(in srgb, var(--sv-base) 87%, var(--sv-ink));
+  --sv-time: 150ms;
+  --pageMargin: 0px !important;
+  background: radial-gradient(ellipse at var(--sv-origin) 0 in oklab, var(--sv-glow), transparent 58%),
+              linear-gradient(var(--sv-angle) in oklab, var(--sv-tint), var(--sv-base) 55%, var(--sv-depth)) !important;
+
+  &.tabs-right {
+    --sv-origin: 100%;
+    --sv-angle: 225deg;
+  }
+
+  /* Preserve contrast when the window and foreground are edited independently. */
+  @supports (color: contrast-color(white)) {
+    --sv-ink: color-mix(in srgb, var(--colorFg) 20%,
+      color-mix(in srgb, contrast-color(var(--sv-base)) 90%, var(--sv-base)));
+  }
+
+  & :is(.mainbar, .toolbar-mainbar, .tabbar-wrapper, #tabs-tabbar-container:is(.left, .right),
+        #tabs-container, #panels-container, #switch) {
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    color: var(--sv-ink);
+  }
+
+  /* Keep the titlebar draggable around the native controls. */
+  & .mainbar, & .toolbar-mainbar, & .toolbar-mainbar > .toolbar-spacer-flexible {
+    -webkit-app-region: drag;
+  }
+  & .mainbar :is(button, input, .UrlBar-AddressField, .window-buttongroup.on-mainbar) {
+    -webkit-app-region: no-drag;
+  }
+  & .toolbar-mainbar > .button-toolbar > button {
+    border-radius: 8px;
+    transition: background-color var(--sv-time), color var(--sv-time);
+  }
+  & .toolbar-mainbar > .newtab > button:hover { background-color: var(--sv-hover); }
+
+  /* Balance the extra New Tab button and the native caption controls. */
+  & .toolbar-mainbar > .toolbar-spacer-flexible:has(~ .UrlBar-AddressField) {
+    flex-basis: clamp(0px, 100vw - 800px, 20px);
+  }
+  & .toolbar-mainbar > .UrlBar-AddressField {
+    height: 33px;
+    max-width: 760px;
+    flex-grow: 6;
+    border: 1px solid var(--sv-line);
+    border-radius: 10px;
+    background: var(--sv-pill);
+    color: var(--sv-ink);
+    transition: background-color var(--sv-time), box-shadow var(--sv-time);
+  }
+  & .UrlBar-AddressField:focus-within {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--colorHighlightBg) 62%, transparent);
+  }
+  @media (min-width: 930px) {
+    & .UrlBar-AddressField > .toolbar-insideinput { min-width: 50px; }
+    & .UrlBar-AddressField > .toolbar-insideinput:last-child { justify-content: flex-end; }
+  }
+  & .UrlBar-AddressField:not(:focus-within) :is(.UrlFragment-Wrapper, .UrlBar-UrlField) {
+    width: 100%;
+    text-align: center;
+    padding-inline: 3px;
+    --HighlightColor: var(--sv-ink);
+    --LowlightColor: var(--sv-muted);
+  }
+  /* Keep subdomains, port, site info and the full editable URL available. */
+  & .UrlBar-AddressField:not(:focus-within) .UrlFragments:not(.UrlFragment-Wrapper--Clickable)
+      > :has(.UrlFragment-HostFragment-Basedomain) ~ * { display: none; }
+
+  /* Let the strip fill the space between the pins and the fixed footer.
+     Vivaldi's inline max-height assumes 31px rows and a multi-line pin grid. */
+  &:not(.density-on) .toolbar-mainbar { min-height: 42px; }
+  & #tabs-container {
+    min-width: 0;
+    & > .resize {
+      flex: 1 1 0;
+      min-height: 0;
+      max-height: none !important;
+    }
+    & .tab-strip {
+      min-height: 0;
+      margin-inline: 4px;
+      overflow: hidden auto;
+      scrollbar-width: thin;
+      scrollbar-color: color-mix(in srgb, var(--sv-ink) 24%, transparent) transparent;
+    }
+    & .tab-strip .tab-position { max-width: 100%; }
+    & .tab-strip .tab-position[data-sv-y] {
+      --PositionY: attr(data-sv-y type(<length>)) !important;
+      &:not(.accordion-toggle-arrow) { --Height: 25px !important; }
+    }
+    & .pinned-group[data-sv-width] {
+      flex: 0 0 34px;
+      width: calc(100% - 8px) !important;
+      margin-inline: 4px;
+      height: 34px !important;
+      overflow: auto hidden;
+      scrollbar-width: none;
+      overscroll-behavior-x: contain;
+      &::after {
+        content: "";
+        display: block;
+        width: attr(data-sv-width type(<length>));
+        height: 1px;
+      }
+      & .tab-position[data-sv-x] {
+        --PositionX: attr(data-sv-x type(<length>)) !important;
+        --PositionY: 0px !important;
+      }
+      & + .tab-strip > .separator {
+        height: 6px;
+        & > hr { margin-block: 1px 0; }
+      }
+    }
+    & .toolbar-tabbar-after {
+      display: flex;
+      flex: 0 0 36px;
+      flex-flow: row nowrap;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 4px 0;
+      & .tabbar-nested-buttons { display: contents; }
+      & .button-toolbar, & .button-toolbar > button {
+        flex: 0 0 28px;
+        width: 28px;
+        min-width: 0;
+        height: 28px;
+        margin: 0;
+        padding: 0;
+        justify-content: center;
+        align-items: center;
+        border-radius: 6px;
+      }
+      & .button-toolbar > button {
+        color: var(--sv-muted);
+        background: transparent;
+        &:hover { color: var(--sv-ink); background: var(--sv-hover); }
+      }
+      & .button-icon { flex: 0 0 28px; height: 28px; }
+      & :is(.button-title, .button-toolbar-menu-indicator) { display: none; }
+    }
+  }
+
+  & #tabs-container .tab-position .tab {
+    color: var(--sv-ink) !important;
+    background: transparent !important;
+    border-radius: 6px !important;
+    box-shadow: none !important;
+    transition: background-color var(--sv-time), box-shadow var(--sv-time);
+  }
+  /* Vivaldi gives the separator the full bar width even inside the inset strip. */
+  & #tabs-container .tab-strip > .separator { max-width: 100%; }
+  & #tabs-container .separator > hr {
+    height: 1px;
+    margin-inline: 10px;
+    border: 0;
+    background: var(--sv-line);
+    opacity: 1;
+  }
+  & #tabs-container .tab-position .tab.pinned {
+    border-radius: 9px !important;
+    background: var(--sv-hover) !important;
+    box-shadow: inset 0 0 0 1px var(--sv-edge) !important;
+  }
+  & #tabs-container .tab-position .tab:hover { background: var(--sv-hover) !important; }
+  & #tabs-container .tab-position .tab:is(.active, .marked) {
+    background: var(--sv-active) !important;
+    box-shadow: inset 0 0 0 1px var(--sv-edge) !important;
+  }
+  & #tabs-container .tab-wrapper.extended .tab-header:not(.in-pinned-group) {
+    padding-left: 4px;
+  }
+  & #tabs-container .tab-strip .tab-header {
+    height: 100%;
+    max-height: 100%;
+    & .title {
+      font-size: 12px;
+      padding-left: 4px;
+    }
+    & .favicon {
+      flex: 0 0 16px;
+      width: 16px;
+      min-width: 16px;
+      height: 16px;
+      min-height: 16px;
+      & img { width: 14px; height: 14px; }
+    }
+  }
+  & #tabs-container .tab-header button.close {
+    background: transparent;
+    color: var(--sv-muted);
+    border-radius: 5px;
+    transition: color var(--sv-time), background-color var(--sv-time);
+  }
+  & #tabs-container .tab-header button.close:hover {
+    color: var(--sv-ink);
+    background: var(--sv-active);
+  }
+
+  /* Do not reserve a pixel outside the webview, even with Status Info Overlay. */
+  & #webview-container, & #webpage-stack {
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0;
+  }
+  & #webpage-stack::before, & #webpage-stack::after,
+  & #webpage-stack > .webpageview.tiled.visible::after {
+    content: none !important;
+    mask: none !important;
+  }
+  & #webpage-stack > .webpageview.tiled.visible {
+    padding: 0 !important;
+  }
+  /* Hidden rails retain their side class. Only count a visible right rail. */
+  --sv-corners: 10px 10px 0 10px;
+  &.tabs-right { --sv-corners: 10px; }
+  &:has(#panels-container.right:is(.icons, .expanded, .button)) {
+    &.tabs-left { --sv-corners: 10px; }
+    &.tabs-right { --sv-corners: 10px 10px 10px 0; }
+  }
+  &:not(.fullscreen, .minimal-ui) #webview-container {
+    & #webpage-stack {
+      border-radius: var(--sv-corners);
+      overflow: clip;
+    }
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      box-shadow: inset 0 0 0 1px var(--sv-line);
+      border-radius: var(--sv-corners);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    --sv-time: 0ms;
+  }
+}
