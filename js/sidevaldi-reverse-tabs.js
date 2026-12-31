@@ -1,9 +1,12 @@
 // Repack Vivaldi's vertical layout without changing native tab order or inline styles.
 (() => {
-  const bar = '#tabs-tabbar-container:is(.left, .right) #tabs-container';
+  const sidebar = '#tabs-tabbar-container:is(.left, .right)';
+  const bar = sidebar + ' #tabs-container';
   const tab = bar + ' .tab-position';
-  const pitch = 25; // --Height in sidevaldi.css includes the 1px gap.
-  const pinGap = 6;
+  const collapseKey = 'sidevaldi.collapsed';
+  let collapsed = false;
+  // In the collapsed layout the fixed divider already occupies 3px.
+  const pinGap = () => collapsed ? 3 : 6;
   const separatorPref = 'vivaldi.tabs.show_separator';
   let showSeparator = true;
   window.vivaldi?.prefs?.get(separatorPref).then(pref => { showSeparator = pref.value; });
@@ -16,6 +19,53 @@
   const layout = new MutationObserver(schedule);
   let pointer, hovered, dropTarget, dropTimer;
   let visualBlocks;
+
+  // Keep the native toolbar buttons and Vivaldi's saved width intact. The UI
+  // can remount the footer independently of the tab strip.
+  const toggle = document.createElement('div');
+  toggle.className = 'button-toolbar sv-toggle';
+  // The window script is shared by profiles, but the CSS is profile-specific.
+  toggle.style.display = 'none';
+  toggle.innerHTML = `<button type="button" aria-controls="tabs-container">
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none"
+         stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="1.75" y="2.75" width="14.5" height="12.5" rx="2"/>
+      <path d="M6.25 3v12"/><path class="sv-chevron" d="M12.5 6.5 10 9l2.5 2.5"/>
+    </svg>
+  </button>`;
+  const button = toggle.firstElementChild;
+  button.addEventListener('click', () => {
+    collapsed = !collapsed;
+    schedule();
+    chrome.storage.local.set({ [collapseKey]: collapsed });
+  });
+  // Vivaldi's window.html has no localStorage. Use profile-local extension
+  // storage and keep other browser windows in sync.
+  chrome.storage.local.get(collapseKey).then(values => {
+    collapsed = values[collapseKey] === true;
+    schedule();
+  });
+  chrome.storage.local.onChanged.addListener(changes => {
+    if (!(collapseKey in changes)) return;
+    collapsed = changes[collapseKey].newValue === true;
+    schedule();
+  });
+
+  function syncFooter() {
+    const root = container?.closest(sidebar);
+    const footer = root?.querySelector('#tabs-container .toolbar-tabbar-after');
+    if (!footer) {
+      toggle.remove();
+      return;
+    }
+    if (toggle.parentElement !== footer) footer.append(toggle);
+    root.toggleAttribute('data-sv-collapsed', collapsed);
+    const label = collapsed ? 'Expand tab sidebar' : 'Collapse tab sidebar';
+    if (button.title !== label) {
+      button.title = button.ariaLabel = label;
+      button.ariaExpanded = String(!collapsed);
+    }
+  }
 
   function setHover(next) {
     if (hovered === next) return;
@@ -62,7 +112,7 @@
       // Vivaldi only renders the separator once a regular tab exists.
       const lastPin = Array.from(strip.querySelectorAll('.tab-position.is-pinned')).at(-1);
       const gap = lastPin ? lastPin.getBoundingClientRect().bottom - origin + (showSeparator ? 18 : 0)
-        : pins ? pinGap : 0;
+        : pins ? pinGap() : 0;
       return { strip, gap };
     }
 
@@ -168,6 +218,12 @@
     }));
     if (!pins.length || pins.some(p => !Number.isFinite(p.x + p.y + p.width))) return;
     pins.sort((a, b) => a.y - b.y || a.x - b.x);
+    if (collapsed) {
+      // 28px tiles with a 4px gap. Leave room for the last tile to scroll in.
+      pins.forEach(({ row }, i) => positions.set(row, ['svY', i * 32]));
+      positions.set(group, ['svHeight', pins.length * 32]);
+      return;
+    }
     let x = 0;
     for (const pin of pins) {
       positions.set(pin.row, ['svX', x + 2]);
@@ -177,6 +233,7 @@
   }
 
   function packTabs(strip, groupedPins, positions) {
+    const pitch = collapsed ? 27 : 25; // --Height includes the 1px gap.
     const blocks = [];
     let accordion;
     for (const row of strip.querySelectorAll('.tab-position')) {
@@ -205,7 +262,7 @@
     if (!blocks.length) return [];
     // Preserve the native offset for vertical pins, including their separator.
     blocks.sort((a, b) => a[0].y - b[0].y);
-    let top = groupedPins ? pinGap : blocks[0][0].y;
+    let top = groupedPins ? pinGap() : blocks[0][0].y;
     for (const block of blocks.reverse()) {
       for (const part of block) {
         positions.set(part.row, ['svY', top]);
@@ -233,6 +290,7 @@
         layout.observe(container, { subtree: true, childList: true, attributeFilter: ['class', 'style'] });
       }
     }
+    syncFooter();
     const nextPins = container?.querySelector('.pinned-group');
     if (pins !== nextPins) {
       pins?.removeEventListener('wheel', scrollPins);
@@ -244,15 +302,16 @@
     // when Vivaldi reports that the browser window itself has lost focus.
     if (!container.closest('#browser.hasfocus')) {
       clearPointer();
-      endDrag();
+      // An external URL can hover over a background window.
+      if (press || dragging) endDrag();
     }
     const positions = new Map();
     const strip = container.querySelector('.tab-strip');
     if (pins) packPins(pins, positions);
     visualBlocks = !dragging && strip && !container.querySelector('.tab-yield-space')
       ? packTabs(strip, positions.has(pins), positions) : undefined;
-    for (const el of container.querySelectorAll('[data-sv-y], [data-sv-x], [data-sv-width]')) {
-      for (const key of ['svY', 'svX', 'svWidth']) {
+    for (const el of container.querySelectorAll('[data-sv-y], [data-sv-x], [data-sv-width], [data-sv-height]')) {
+      for (const key of ['svY', 'svX', 'svWidth', 'svHeight']) {
         if (key in el.dataset && positions.get(el)?.[0] !== key) delete el.dataset[key];
       }
     }
@@ -268,7 +327,7 @@
   }
 
   function scrollPins(event) {
-    if (pins.scrollWidth <= pins.clientWidth || event.ctrlKey ||
+    if (collapsed || pins.scrollWidth <= pins.clientWidth || event.ctrlKey ||
         !event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
     event.preventDefault();
     event.stopPropagation();
@@ -278,7 +337,7 @@
 
   // React can replace the whole bar or change its orientation in place.
   new MutationObserver(records => {
-    if (!container?.isConnected || records.some(r => r.target.id === 'browser' ||
+    if (!container?.isConnected || !toggle.isConnected || records.some(r => r.target.id === 'browser' ||
         r.target.id === 'tabs-tabbar-container' ||
         r.target.id === 'tabs-container')) schedule();
   }).observe(document, { subtree: true, childList: true, attributeFilter: ['class'] });

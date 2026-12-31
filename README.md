@@ -6,7 +6,21 @@ Sidevaldi takes inspiration from [VivArcDi](https://github.com/valsar6/VivArcDi)
 
 ![Vivaldi homepage with Sidevaldi’s left sidebar](docs/screenshots/left-sidebar.png)
 
-[Install](#install-or-remove) · [Customize the gradient](#two-color-gradient) · [Update](#updating)
+[Install](#install-or-remove) · [Collapse the sidebar](#collapse-the-sidebar) · [Customize the gradient](#two-color-gradient) · [Update](#updating)
+
+## Collapse the sidebar
+
+Click **Collapse tab sidebar** at the bottom right of the tab bar to switch to a 42 px strip of favicons. Hover over a favicon to see the tab title. Click **Expand tab sidebar** at the bottom to restore your previous width. Sidevaldi remembers your choice across restarts and when you switch sides.
+
+![Vivaldi homepage with the collapsed sidebar, six pinned tabs above the divider and four controls at the bottom](docs/screenshots/collapsed-sidebar.png)
+
+Grouped pins stay at the top in their original order. They scroll sideways in a single row when expanded and vertically in a single column when collapsed. The column uses up to 45% of the tab area so regular tabs stay within reach. Use the mouse wheel over the pins to scroll them.
+
+The four 28 px buttons change layout with the sidebar.
+
+| Expanded, left to right | Collapsed, top to bottom |
+| --- | --- |
+| Workspaces → Tabs (↓) → New Tab (+) → Collapse at the right edge | New Tab (+) → Tabs (↓) → Workspaces → Expand |
 
 ## Switch sidebar sides
 
@@ -16,13 +30,13 @@ Choose **Settings → Tabs → Tab Bar Position → Left** or **Right**. The lay
 
 ![Vivaldi homepage with Sidevaldi’s right sidebar, the panel hidden and the lower left corner flush](docs/screenshots/right-sidebar.png)
 
-- Grouped pins stay in one row at the top, in Vivaldi’s original order. Six fit at the default width with 4 px gaps. Inactive pins are transparent with a thin outline that brightens on hover. Use the mouse wheel over the pins or scroll sideways to reach the rest. Turning off the pinned group keeps Vivaldi’s vertical pins above the regular list.
-- Regular tabs appear in reverse order with 24 px pills, 1 px gaps, 12 px titles and 14 px favicons. Accordion stacks move together and retain their internal order.
-- To close several regular tabs, keep the pointer over **×** and click again as each new tab moves into place.
+- Six grouped pins fit at the default width with 4 px gaps. Inactive pins are transparent with a thin outline that brightens on hover. Turning off the pinned group keeps Vivaldi’s vertical pins above the regular list.
+- Regular tabs appear in reverse order with 1 px gaps and 14 px favicons. Expanded tabs have 24 px pills and 12 px titles. Collapsed tabs have 26 px pills. Accordion stacks move together and retain their internal order.
+- To close several regular tabs with the sidebar expanded, keep the pointer over **×** and click again as each new tab moves into place.
 - Drop a link on the highlighted center of a regular tab to open it there. Drag between tabs, above the newest tab or below the oldest tab to see a line where the new tab will appear.
-- The bottom row has three 28 px buttons, **Workspaces → Tabs (down arrow) → New Tab (+)**. Back, Forward and Reload sit immediately before the centered address field. A second New Tab button sits immediately after it.
+- Back, Forward and Reload sit immediately before the centered address field. A second New Tab button sits immediately after it.
 
-The installer sets a 224 px tab bar and enables Vivaldi’s compact spacing, which also affects other toolbars. Drag the inner edge of the tab bar to resize it. You can change the spacing in **Settings → Appearance**.
+The installer sets a 224 px tab bar and enables Vivaldi’s compact spacing, which also affects other toolbars. Drag the inner edge of the expanded tab bar to resize it. The minimum expanded width is 136 px so all four buttons fit. You can change the spacing in **Settings → Appearance**.
 
 The panel rail keeps its own position. Press **F4** to toggle it. The page has rounded top corners and a thin line along the top toolbar. Each side gets a line and a rounded bottom corner only when tabs or a visible panel sit beside it. The bottom edge stays flush.
 
