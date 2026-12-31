@@ -1,37 +1,56 @@
 # Sidevaldi
 
-A charcoal Windows theme and UI mod for Vivaldi Stable, tested on 8.3.4191.69. One gradient spans the address bar, vertical tabs and native panel rail.
+A Windows theme and UI mod for Vivaldi Stable, tested on 8.3.4191.69. One customizable two-color gradient spans the address bar, vertical tabs and panel rail.
+
+Sidevaldi takes inspiration from [VivArcDi](https://github.com/valsar6/VivArcDi) and focuses on the interface, without adding extra browser features.
+
+![Vivaldi homepage with Sidevaldi’s left sidebar](docs/screenshots/left-sidebar.png)
+
+[Install](#install-or-remove) · [Customize the gradient](#two-color-gradient) · [Update](#updating)
 
 ## Switch sidebar sides
 
 Choose **Settings → Tabs → Tab Bar Position → Left** or **Right**. The layout switches immediately.
 
+![Vivaldi Tabs settings showing the Left and Right tab bar positions](docs/screenshots/settings-tab-position.png)
+
+![Vivaldi homepage with Sidevaldi’s right sidebar, the panel hidden and the lower left corner flush](docs/screenshots/right-sidebar.png)
+
 - Grouped pins stay in one row at the top, in Vivaldi’s original order. Six fit at the default width. Use the mouse wheel over the pins or scroll sideways to reach the rest. Turning off the pinned group keeps Vivaldi’s vertical pins above the regular list.
 - Regular tabs appear in reverse order with 24 px pills, 1 px gaps, 12 px titles and 14 px favicons. Accordion stacks move together and retain their internal order.
+- To close several regular tabs, keep the pointer over **×** and click again as each new tab moves into place.
+- Drag a link over a tab to highlight the tab that will open it. Over empty space, a line shows where Vivaldi will add a new tab. A dashed outline indicates a new tab stack.
 - The bottom row has three 28 px buttons, **Workspaces → Tabs (down arrow) → New Tab (+)**. Back, Forward and Reload sit immediately before the centered address field. A second New Tab button sits immediately after it.
 
 The installer sets a 224 px tab bar and enables Vivaldi’s compact spacing, which also affects other toolbars. Drag the inner edge of the tab bar to resize it. You can change the spacing in **Settings → Appearance**.
 
-The panel rail keeps its own position. Press **F4** to toggle it. The page stays flush with the window and has a thin inset outline. Both top corners are always rounded in the normal browser layout.
+The panel rail keeps its own position. Press **F4** to toggle it. The page and its thin inset outline have rounded top corners. Each bottom corner is rounded only when tabs or a visible panel sit beside it.
 
-| Tab bar | Panel hidden or on the left | Panel on the right |
-| --- | --- | --- |
-| Left | All corners except bottom right | All four corners |
-| Right | All four corners | All corners except bottom left |
+| Tab bar | Panel hidden | Panel on the left | Panel on the right |
+| --- | --- | --- | --- |
+| Left | Bottom right square | Bottom right square | All corners rounded |
+| Right | Bottom left square | All corners rounded | Bottom left square |
 
-## Change the gradient
+## Two-color gradient
 
-Select **Sidevaldi** in **Settings → Themes**, then open **Editor**.
+Select **Sidevaldi** in **Settings → Themes**, then open **Editor → Colors**. Both colors update live.
 
-- In **Colors**, set **Background** for the base and **Accent** for the glow above the tabs. The glow follows the sidebar and fades diagonally toward a slightly deeper shade. **Foreground** affects text and the brightness of the glow. **Highlight** affects focus.
-- For a separate window color, open **Background → Type → Color → Custom Color**. This is the Window color in the theme data. It takes precedence over the base color. Choose **No color** to follow the base again.
-- Changes apply live. The preset starts with no window override, no background image and no page-derived accent. Switching themes also updates the gradient while the layout stays in place.
+- **Accent** starts at the top corner above the tabs. It follows the sidebar when you switch sides.
+- **Background** sets the opposite corner and the background of menus and panels.
+- To change the end color independently, open **Editor → Background → Type → Color → Custom Color**. This window color overrides **Background** for the gradient. Choose **No color** to use **Background** again.
+- For a flat window, set both ends to the same color. For exact colors, leave **Limit Accent Color Saturation** at **100%** and turn off **Prefer System Color** and **Get Accent Color from Webpage**.
+
+![Sidevaldi theme editor with Background and Accent pickers](docs/screenshots/settings-theme-colors.png)
+
+The default gradient runs from slate `#2c323d` to charcoal `#1f2126`. The two colors blend directly in Oklab without adding black. For the ocean-to-indigo look below, set **Accent** to `#1c3e47` and **Background** to `#2a243e`.
+
+![Vivaldi homepage framed by Sidevaldi’s custom teal-to-indigo gradient](docs/screenshots/custom-gradient.png)
 
 ## Install or remove
 
 Exit Vivaldi completely. Open Windows PowerShell 5.1 (`powershell`, built into Windows) or PowerShell 7+ (`pwsh`) in this folder.
 
-**Install or refresh after a Vivaldi update**
+**Install**
 
 ```powershell
 .\install.ps1
@@ -64,10 +83,26 @@ For standalone installs, a sibling `User Data` folder or a `stp.viv` marker in t
 
 Keep this folder in place because Vivaldi reads the CSS directly from it. The scripts need write access to the selected application and data directories.
 
-- `theme/sidevaldi-theme.json` supplies the editable preset. Reinstalling keeps edits to that preset and selects it again.
+- `theme/sidevaldi-theme.json` supplies the editable preset.
 - `css/sidevaldi.css` styles the frame, tabs and native controls. Focus the address field to see and edit the full URL.
 - `js/sidevaldi-reverse-tabs.js` mirrors regular rows visually. Pinned tabs stay first in both layouts. Accordion stacks move as groups. Vivaldi controls dragging, tab indices, keyboard navigation and second-level stacks.
 - `install.ps1` enables CSS mods, sets the CSS folder and selects Status Info Overlay. Tabs default to the left unless already on the right. Panel preferences stay untouched. To add the VPN button back, use Vivaldi’s toolbar editor.
 - `uninstall.ps1` removes the marked script and added preset, restores the CSS flag and restores settings that still match the installed values. Original window files and the settings record are kept under `User Data\Sidevaldi` during installation. Window backups remain after removal.
 
-Vivaldi updates can replace the version-specific `window.html` and script. The script loads at the application level. The CSS directory, preset, layout and settings backup are specific to the selected profile. Profiles sharing one User Data directory retain the shared script and CSS flag until the last Sidevaldi profile is uninstalled.
+## Updating
+
+After a **Vivaldi update**, exit Vivaldi completely and rerun `.\install.ps1` to patch the new version’s `window.html` and install the tab script. For a **Sidevaldi update**, close Vivaldi, pull the latest files with `git pull` or replace the downloaded files, then rerun `.\install.ps1`. Reuse any installation or profile options you supplied originally.
+
+Reinstalling reapplies the layout and selects Sidevaldi again. It keeps right-side tabs and your preset edits. If **Accent** and **Background** still match the old defaults (`#667eaa` and `#202124`), the installer updates both and raises the old 75% saturation limit to 100%. Changing either color protects the pair. A custom window color stays in place.
+
+To discard **all edits to the Sidevaldi preset** and restore the bundled theme, run the installer with `-ResetTheme`.
+
+```powershell
+.\install.ps1 -ResetTheme
+```
+
+The script loads at the application level. The CSS directory, preset, layout and settings backup are specific to the selected profile. Profiles sharing one User Data directory retain the shared script and CSS flag until the last Sidevaldi profile is uninstalled.
+
+## License
+
+Sidevaldi is available under the [MIT License](LICENSE).

@@ -1,33 +1,28 @@
 /* One background behind all three chrome surfaces. With no window override
    Vivaldi resolves --browserBackgroundColor to the theme's Background. */
 #browser.win:is(.tabs-left, .tabs-right):not(.is-settingspage, .first-start, .inner) {
-  --sv-base: color-mix(in srgb, var(--browserBackgroundColor, var(--colorBg)) 85%, var(--colorBg));
-  --sv-tint: color-mix(in oklab, var(--sv-base) 79%, var(--colorAccentBg));
-  --sv-glow: color-mix(in oklab, var(--sv-tint) 95%, var(--colorFg));
-  --sv-depth: oklch(from var(--sv-base) calc(l * .96) c h);
-  --sv-origin: 0%;
+  --sv-start: var(--colorAccentBg);
+  --sv-end: var(--browserBackgroundColor, var(--colorBg));
+  --sv-mid: color-mix(in oklab, var(--sv-start) 50%, var(--sv-end));
   --sv-angle: 135deg;
   --sv-ink: var(--colorFg);
-  --sv-muted: color-mix(in srgb, var(--sv-ink) 70%, var(--sv-base));
-  --sv-hover: color-mix(in srgb, var(--sv-ink) 7%, transparent);
-  --sv-active: color-mix(in srgb, var(--sv-ink) 11%, transparent);
-  --sv-line: color-mix(in srgb, var(--sv-ink) 9%, transparent);
-  --sv-edge: color-mix(in srgb, var(--sv-ink) 5%, transparent);
-  --sv-pill: color-mix(in srgb, var(--sv-base) 87%, var(--sv-ink));
+  --sv-muted: color-mix(in srgb, var(--sv-ink) 70%, var(--sv-mid));
+  --sv-hover: color-mix(in srgb, var(--sv-ink) 7%, var(--sv-mid));
+  --sv-active: color-mix(in srgb, var(--sv-ink) 14%, var(--sv-mid));
+  --sv-line: color-mix(in srgb, var(--sv-ink) 10%, var(--sv-mid));
+  --sv-edge: color-mix(in srgb, var(--sv-ink) 20%, var(--sv-mid));
+  --sv-pill: color-mix(in srgb, var(--sv-mid) 87%, var(--sv-ink));
   --sv-time: 150ms;
   --pageMargin: 0px !important;
-  background: radial-gradient(ellipse at var(--sv-origin) 0 in oklab, var(--sv-glow), transparent 58%),
-              linear-gradient(var(--sv-angle) in oklab, var(--sv-tint), var(--sv-base) 55%, var(--sv-depth)) !important;
+  background: linear-gradient(var(--sv-angle) in oklab, var(--sv-start), var(--sv-end)) !important;
 
   &.tabs-right {
-    --sv-origin: 100%;
     --sv-angle: 225deg;
   }
 
   /* Preserve contrast when the window and foreground are edited independently. */
   @supports (color: contrast-color(white)) {
-    --sv-ink: color-mix(in srgb, var(--colorFg) 20%,
-      color-mix(in srgb, contrast-color(var(--sv-base)) 90%, var(--sv-base)));
+    --sv-ink: color-mix(in srgb, contrast-color(var(--sv-mid)) 92%, var(--sv-mid));
   }
 
   & :is(.mainbar, .toolbar-mainbar, .tabbar-wrapper, #tabs-tabbar-container:is(.left, .right),
@@ -179,11 +174,34 @@
     background: var(--sv-hover) !important;
     box-shadow: inset 0 0 0 1px var(--sv-edge) !important;
   }
-  & #tabs-container .tab-position .tab:hover { background: var(--sv-hover) !important; }
+  & #tabs-container .tab-position .tab:is(:hover, [data-sv-hover]) {
+    background: var(--sv-hover) !important;
+  }
+  & #tabs-container .tab[data-sv-hover]:not(.pinned, .button-off, .tab-small) .tab-header button.close {
+    display: flex;
+  }
   & #tabs-container .tab-position .tab:is(.active, .marked) {
     background: var(--sv-active) !important;
     box-shadow: inset 0 0 0 1px var(--sv-edge) !important;
   }
+  & #tabs-container :is([data-sv-drop="tab"], [data-sv-drop="stack"]) .tab {
+    outline: 2px solid var(--colorHighlightBg);
+    outline-offset: -2px;
+    background: var(--colorHighlightBgAlpha) !important;
+  }
+  & #tabs-container [data-sv-drop="stack"] .tab { outline-style: dashed; }
+  & #tabs-container :is([data-sv-drop="above"], [data-sv-drop="below"])::after {
+    content: "";
+    position: absolute;
+    inset-inline: 3px;
+    top: 0;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--colorHighlightBg);
+    pointer-events: none;
+    z-index: 3;
+  }
+  & #tabs-container [data-sv-drop="below"]::after { top: auto; bottom: 0; }
   & #tabs-container .tab-wrapper.extended .tab-header:not(.in-pinned-group) {
     padding-left: 4px;
   }
@@ -229,13 +247,12 @@
   & #webpage-stack > .webpageview.tiled.visible {
     padding: 0 !important;
   }
-  /* Hidden rails retain their side class. Only count a visible right rail. */
-  --sv-corners: 10px 10px 0 10px;
-  &.tabs-right { --sv-corners: 10px; }
-  &:has(#panels-container.right:is(.icons, .expanded, .button)) {
-    &.tabs-left { --sv-corners: 10px; }
-    &.tabs-right { --sv-corners: 10px 10px 10px 0; }
-  }
+  /* A hidden panel retains its side class but occupies no space. */
+  --sv-bl: 0px;
+  --sv-br: 0px;
+  &.tabs-left, &:has(#panels-container.left:is(.icons, .expanded, .button)) { --sv-bl: 10px; }
+  &.tabs-right, &:has(#panels-container.right:is(.icons, .expanded, .button)) { --sv-br: 10px; }
+  --sv-corners: 10px 10px var(--sv-br) var(--sv-bl);
   &:not(.fullscreen, .minimal-ui) #webview-container {
     & #webpage-stack {
       border-radius: var(--sv-corners);

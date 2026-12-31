@@ -8,7 +8,8 @@ param(
     [string]$VivaldiPath,
     [ValidateNotNullOrEmpty()]
     [string]$Profile = 'Default',
-    [switch]$Uninstall
+    [switch]$Uninstall,
+    [switch]$ResetTheme
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Runtime.Serialization, System.Xml.Linq
@@ -251,7 +252,20 @@ if ($Uninstall) {
     if (!$html.Contains('</body>')) { throw 'Unsupported window.html layout.' }
     $source = [IO.File]::ReadAllText("$PSScriptRoot\js\$js")
     $css = (Get-Item -LiteralPath "$PSScriptRoot\css\sidevaldi.css").DirectoryName
-    if (!$existing) { $userThemes.Add($theme) }
+    if (!$existing) {
+        $userThemes.Add($theme)
+    } elseif ($ResetTheme) {
+        $existing.ReplaceWith($theme)
+    } elseif ($existing.Element('colorAccentBg').Value -ceq '#667eaa' -and
+              $existing.Element('colorBg').Value -ceq '#202124') {
+        # Vivaldi also scales manual accents by the saturation limit.
+        if ($existing.Element('accentSaturationLimit').Value -eq '0.75') {
+            Set-JsonMember $existing 'accentSaturationLimit' $theme.Element('accentSaturationLimit')
+        }
+        foreach ($key in 'colorAccentBg', 'colorBg') {
+            Set-JsonMember $existing $key $theme.Element($key)
+        }
+    }
     Set-Preference 'themes.current' $themeId
     Set-Preference 'theme.schedule.enabled' 0
     Set-Preference 'appearance.css_ui_mods_directory' $css

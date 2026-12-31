@@ -7,6 +7,74 @@
   const schedule = () => { frame ??= requestAnimationFrame(update); };
   const resize = new ResizeObserver(schedule);
   const layout = new MutationObserver(schedule);
+  let pointer, hovered, dropTarget, dropTimer;
+  const placementPref = 'vivaldi.tabs.new_placement';
+  let placement;
+  window.vivaldi?.prefs?.get(placementPref).then(pref => { placement = pref.value; });
+  window.vivaldi?.prefs?.onChanged.addListener((path, pref) => {
+    if (path === placementPref) placement = pref.value;
+  });
+
+  function setHover(next) {
+    if (hovered === next) return;
+    hovered?.removeAttribute('data-sv-hover');
+    hovered = next;
+    hovered?.setAttribute('data-sv-hover', '');
+  }
+
+  function clearPointer() {
+    pointer = undefined;
+    setHover();
+  }
+
+  function endDrag() {
+    press = undefined;
+    showDrop();
+    if (dragging) { dragging = false; schedule(); }
+  }
+
+  function showDrop(target, mode) {
+    // External drags can stop sending dragover without a final dragend here.
+    clearTimeout(dropTimer);
+    if (target) dropTimer = setTimeout(showDrop, 1000);
+    if (target === dropTarget && target?.dataset.svDrop === mode) return;
+    dropTarget?.removeAttribute('data-sv-drop');
+    dropTarget = target;
+    if (target) target.dataset.svDrop = mode;
+  }
+
+  // Vivaldi reserves .tab-yield-space for dragged tabs. A URL navigates the
+  // hovered tab or opens at the configured new-tab position on empty space.
+  // Only paint the destination. Leave activation and the drop to Vivaldi.
+  function previewURL(event) {
+    const types = event.dataTransfer?.types;
+    if (dragging || !container?.contains(event.target) ||
+        !types?.some(type => type === 'text/uri-list' || type === 'text/plain') ||
+        types.includes('vivaldi/x-tab-entries') || types.includes('Files')) return showDrop();
+    clearPointer();
+    const wrapper = event.target.closest('.tab-wrapper');
+    if (wrapper) return showDrop(wrapper, 'tab');
+    const strip = event.target.closest('.tab-strip');
+    if (!strip) return showDrop();
+
+    const active = strip.querySelector('.tab-wrapper.active');
+    if (active && placement === 'openintabstackwithrelated') return showDrop(active, 'stack');
+    if (active && placement !== 'alwayslast') return showDrop(active, 'above');
+    // The last native tab is at the top. After a pin, insert at the bottom.
+    const rows = strip.querySelectorAll('.tab-position[data-sv-y] .tab-wrapper');
+    if (!rows.length) return showDrop(strip, 'above');
+    if (placement === 'alwayslast') showDrop(rows[rows.length - 1], 'above');
+    else showDrop(rows[0], 'below');
+  }
+
+  function trackPointer(event) {
+    if (dragging || !container?.contains(event.target) || !event.target.closest('.tab-strip')) {
+      clearPointer();
+      return;
+    }
+    pointer = [event.clientX, event.clientY];
+    if (!hovered?.contains(event.target)) setHover();
+  }
 
   function pixels(row, name) {
     const value = row.style.getPropertyValue(name).trim();
@@ -69,10 +137,16 @@
     frame = undefined;
     const next = document.querySelector(bar + ' > .resize');
     if (next !== container) {
+      clearPointer();
+      showDrop();
+      container?.removeEventListener('mouseleave', clearPointer);
+      container?.removeEventListener('scroll', clearPointer, true);
       layout.disconnect();
       resize.disconnect();
       container = next;
       if (container) {
+        container.addEventListener('mouseleave', clearPointer);
+        container.addEventListener('scroll', clearPointer, true);
         resize.observe(container);
         layout.observe(container, { subtree: true, childList: true, attributeFilter: ['class', 'style'] });
       }
@@ -84,6 +158,12 @@
       pins?.addEventListener('wheel', scrollPins, { passive: false });
     }
     if (!container) return;
+    // Focusing a webview also blurs the UI. Only reset the pointer and drag
+    // when Vivaldi reports that the browser window itself has lost focus.
+    if (!container.closest('#browser.hasfocus')) {
+      clearPointer();
+      endDrag();
+    }
     const positions = new Map();
     const strip = container.querySelector('.tab-strip');
     if (pins) packPins(pins, positions);
@@ -97,6 +177,12 @@
     }
     for (const [el, [key, value]] of positions) {
       if (el.dataset[key] !== value + 'px') el.dataset[key] = value + 'px';
+    }
+    // Transformed rows can move under a stationary mouse before :hover catches up.
+    // Keep Vivaldi's own close button clickable in the newly occupied slot.
+    if (pointer && !dragging) {
+      const hit = document.elementFromPoint(...pointer)?.closest('.tab:not(.pinned)');
+      setHover(hit && positions.has(hit.closest('.tab-position')) ? hit : undefined);
     }
   }
 
@@ -117,6 +203,7 @@
   }).observe(document, { subtree: true, childList: true, attributeFilter: ['class'] });
   // Internal tab reordering uses mouse events before any native dragstart.
   window.addEventListener('mousedown', e => {
+    trackPointer(e);
     if (e.button === 0 && e.target.closest?.(tab))
       press = [e.clientX, e.clientY];
   }, true);
@@ -126,18 +213,20 @@
       dragging = true;
       schedule();
     }
+    trackPointer(e);
   }, true);
   window.addEventListener('dragstart', e => {
     if (e.target.closest?.(tab)) {
+      clearPointer();
       dragging = true;
       schedule();
     }
   }, true);
-  for (const type of ['mouseup', 'dragend', 'drop', 'blur']) {
-    window.addEventListener(type, () => {
-      press = undefined;
-      if (dragging) { dragging = false; schedule(); }
-    }, type !== 'blur');
-  }
+  for (const type of ['dragenter', 'dragover']) window.addEventListener(type, previewURL, true);
+  window.addEventListener('dragleave', e => {
+    if (dropTarget && !container?.contains(e.relatedTarget)) showDrop();
+  }, true);
+  for (const type of ['mouseup', 'dragend', 'drop']) window.addEventListener(type, endDrag, true);
+  window.addEventListener('blur', schedule);
   schedule();
 })();
