@@ -278,6 +278,10 @@ if ($Uninstall) {
     Set-Preference 'address_bar.show_full_url' $true
     Set-Preference 'address_bar.select_on_click' $true
     Set-Preference 'tabs.visible' $true
+    # Vivaldi only marks discarded tabs in the UI when dimming is enabled.
+    if (!$vivaldi.Element('tabs').Element('dim_hibernated')) {
+        Set-Preference 'tabs.dim_hibernated' $true
+    }
     # Default to left and keep a user's right-hand layout on refresh.
     $bar = $vivaldi.Element('tabs').Element('bar')
     if (!$bar -or $bar.Element('position').Value -ne '2') {

@@ -11,7 +11,6 @@
   --sv-active: color-mix(in srgb, var(--sv-ink) 14%, var(--sv-mid));
   --sv-line: color-mix(in srgb, var(--sv-ink) 10%, var(--sv-mid));
   --sv-edge: color-mix(in srgb, var(--sv-ink) 20%, var(--sv-mid));
-  --sv-pill: color-mix(in srgb, var(--sv-mid) 87%, var(--sv-ink));
   --sv-time: 150ms;
   --pageMargin: 0px !important;
   background: linear-gradient(var(--sv-angle) in oklab, var(--sv-start), var(--sv-end)) !important;
@@ -58,18 +57,24 @@
     flex-basis: clamp(0px, 100vw - 800px, 20px);
   }
   & .toolbar-mainbar > .UrlBar-AddressField {
+    /* Shift lightness at both ends without washing out the theme's hues. */
+    --sv-lift: 0.085;
+    --sv-pill: linear-gradient(var(--sv-angle) in oklab,
+      oklch(from var(--sv-start) calc(l + var(--sv-lift)) c h),
+      oklch(from var(--sv-end) calc(l + var(--sv-lift)) c h));
     height: 33px;
     max-width: 760px;
     flex-grow: 6;
-    border: 1px solid var(--sv-line);
+    border: 1px solid color-mix(in srgb, var(--sv-ink) 10%, transparent);
     border-radius: 10px;
     background: var(--sv-pill);
     color: var(--sv-ink);
-    transition: background-color var(--sv-time), box-shadow var(--sv-time);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 18%), 0 2px 8px rgb(0 0 0 / 10%);
+    transition: border-color var(--sv-time);
+    &:focus-within, & .UrlBar-UrlField:focus { outline: none !important; }
+    &:focus-within { border-color: color-mix(in srgb, var(--sv-ink) 32%, transparent); }
   }
-  & .UrlBar-AddressField:focus-within {
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--colorHighlightBg) 62%, transparent);
-  }
+  &.theme-light .toolbar-mainbar > .UrlBar-AddressField { --sv-lift: -0.035; }
   /* Vivaldi swaps the fragments for the input on focus. Keep both aligned. */
   @media (min-width: 650px) {
     & .UrlBar-AddressField > .toolbar-insideinput { min-width: 52px; }
@@ -289,6 +294,10 @@
       min-height: 16px;
       & img { width: 14px; height: 14px; }
     }
+  }
+  /* Match Vivaldi's faded favicon, keeping small text slightly stronger. */
+  & :is(#tabs-container, #tabs-subcontainer) .tab.isdiscarded:not(.active, .pinned, :hover, [data-sv-hover]) .tab-header .title {
+    opacity: 0.6;
   }
   & #tabs-container .tab-header button.close {
     background: transparent;
