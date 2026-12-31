@@ -276,7 +276,7 @@ if ($Uninstall) {
     Set-Preference 'address_bar.position' 0
     Set-Preference 'address_bar.visible' $true
     Set-Preference 'address_bar.show_full_url' $true
-    Set-Preference 'address_bar.select_on_click' $false
+    Set-Preference 'address_bar.select_on_click' $true
     Set-Preference 'tabs.visible' $true
     # Default to left and keep a user's right-hand layout on refresh.
     $bar = $vivaldi.Element('tabs').Element('bar')

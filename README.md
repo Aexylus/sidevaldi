@@ -100,9 +100,9 @@ For standalone installs, a sibling `User Data` folder or a `stp.viv` marker in t
 Keep this folder in place because Vivaldi reads the CSS directly from it. The scripts need write access to the selected application and data directories.
 
 - `theme/sidevaldi-theme.json` supplies the editable preset.
-- `css/sidevaldi.css` styles the frame, tabs and native controls. The address stays centered while you edit. Click to place the caret, drag to select part of the URL or press **Ctrl+L** to select it all.
+- `css/sidevaldi.css` styles the frame, tabs and native controls. The address stays centered while you edit. Click the unfocused address field or press **Ctrl+L** or **F8** to select the full URL. Click again to place the caret, or drag to select part of the URL.
 - `js/sidevaldi-reverse-tabs.js` reverses regular rows visually and maps link drops to native tab positions. Pinned tabs stay first in both layouts. Accordion stacks move as groups. Vivaldi controls tab reordering, keyboard navigation and second-level stacks.
-- `install.ps1` enables CSS mods, sets the CSS folder and selects Status Info Overlay. It enables full URLs in the address bar and turns off automatic selection on click. Tabs default to the left unless already on the right. Panel preferences stay untouched. To add the VPN button back, use Vivaldi’s toolbar editor.
+- `install.ps1` enables CSS mods, sets the CSS folder and selects Status Info Overlay. It enables **Show Full Address** and **Select Address on Activation** in Vivaldi. Tabs default to the left unless already on the right. Panel preferences stay untouched. To add the VPN button back, use Vivaldi’s toolbar editor.
 - `uninstall.ps1` removes the marked script and added preset, restores the CSS flag and restores settings that still match the installed values. Original window files and the settings record are kept under `User Data\Sidevaldi` during installation. Window backups remain after removal.
 
 ## Updating
