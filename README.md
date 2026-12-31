@@ -29,12 +29,21 @@ Select **Sidevaldi** in **Settings → Themes**, then open **Editor**.
 
 ## Install or remove
 
-Exit Vivaldi completely. From this folder, use PowerShell 7.4 or newer. Run the first command to install or refresh after a Vivaldi update. Run the second to remove Sidevaldi.
+Exit Vivaldi completely. Open Windows PowerShell 5.1 (`powershell`, built into Windows) or PowerShell 7+ (`pwsh`) in this folder.
+
+**Install or refresh after a Vivaldi update**
 
 ```powershell
-pwsh -NoProfile -File .\install.ps1
-pwsh -NoProfile -File .\uninstall.ps1
+.\install.ps1
 ```
+
+**Uninstall**
+
+```powershell
+.\uninstall.ps1
+```
+
+If Windows PowerShell blocks scripts, you can run a trusted local copy with `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1`. For removal, substitute `.\uninstall.ps1`. This applies only to that process.
 
 Both scripts check Windows uninstall entries and App Paths for the current user and machine, then the standard Local AppData and Program Files locations, then PATH. If several installations exist, the script lists them and asks you to select one. Use the same options for install and removal.
 
@@ -48,9 +57,9 @@ Both scripts check Windows uninstall entries and App Paths for the current user 
 For standalone installs, a sibling `User Data` folder or a `stp.viv` marker in the installation root or Application folder selects the installation’s own `User Data`. Otherwise the scripts use `%LOCALAPPDATA%\Vivaldi\User Data`.
 
 ```powershell
-pwsh -NoProfile -File .\install.ps1 -VivaldiPath 'D:\Apps\Vivaldi' -Profile 'Profile 1'
-pwsh -NoProfile -File .\uninstall.ps1 -VivaldiPath 'D:\Apps\Vivaldi' -Profile 'Profile 1'
-pwsh -NoProfile -File .\install.ps1 -Application 'D:\Apps\Vivaldi\Application' -UserData 'E:\Browser Data'
+.\install.ps1 -VivaldiPath 'D:\Apps\Vivaldi' -Profile 'Profile 1'
+.\uninstall.ps1 -VivaldiPath 'D:\Apps\Vivaldi' -Profile 'Profile 1'
+.\install.ps1 -Application 'D:\Apps\Vivaldi\Application' -UserData 'E:\Browser Data'
 ```
 
 Keep this folder in place because Vivaldi reads the CSS directly from it. The scripts need write access to the selected application and data directories.

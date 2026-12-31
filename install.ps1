@@ -1,5 +1,6 @@
-#requires -Version 7.4
-using namespace System.Text.Json.Nodes
+#requires -Version 5.1
+using namespace System.Runtime.Serialization.Json
+using namespace System.Xml.Linq
 [CmdletBinding()]
 param(
     [string]$Application,
@@ -10,6 +11,8 @@ param(
     [switch]$Uninstall
 )
 $ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Runtime.Serialization, System.Xml.Linq
+$utf8 = [Text.UTF8Encoding]::new($false)
 
 function Find-VivaldiApplication([string]$Location) {
     if ([string]::IsNullOrWhiteSpace($Location)) { return }
@@ -45,7 +48,7 @@ function Get-VivaldiLocations {
 
 if ($VivaldiPath -and $Application) { throw 'Specify either -VivaldiPath or -Application.' }
 if ($VivaldiPath -or $Application) {
-    $location = $VivaldiPath ? $VivaldiPath : $Application
+    $location = if ($VivaldiPath) { $VivaldiPath } else { $Application }
     $Application = Find-VivaldiApplication $location
     if (!$Application) { throw "Cannot find vivaldi.exe at '$location'. Check -VivaldiPath or -Application." }
 } else {
@@ -89,25 +92,63 @@ function Assert-VivaldiClosed {
     }
 }
 
+# The .NET JSON reader exposes a typed XML tree on both runtimes. This keeps
+# case-sensitive keys, number text and array boundaries out of the PS pipeline.
+function Read-JsonText([string]$Text) {
+    $reader = [JsonReaderWriterFactory]::CreateJsonReader($utf8.GetBytes($Text), [Xml.XmlDictionaryReaderQuotas]::Max)
+    try { return [XElement]::Load($reader, [LoadOptions]::PreserveWhitespace) }
+    finally { $reader.Dispose() }
+}
+
 function Read-Document([string]$Path) {
-    return ,([JsonNode]::Parse([IO.File]::ReadAllText($Path)))
+    $root = Read-JsonText ([IO.File]::ReadAllText($Path))
+    if ($root.Attribute('type').Value -ne 'object') { throw "Expected a JSON object in '$Path'." }
+    return $root
+}
+
+function ConvertTo-JsonText([XElement]$Root) {
+    $stream = [IO.MemoryStream]::new()
+    $writer = [JsonReaderWriterFactory]::CreateJsonWriter($stream, $utf8, $false)
+    $reader = $Root.CreateReader()
+    try {
+        $writer.WriteNode($reader, $false)
+        $writer.Flush()
+        return $utf8.GetString($stream.ToArray())
+    } finally {
+        $reader.Dispose()
+        $writer.Dispose()
+        $stream.Dispose()
+    }
+}
+
+function New-JsonValue($Value, [string]$Name = 'item') {
+    # Only encode our own scalar values and flat arrays here.
+    $node = Read-JsonText (ConvertTo-Json -InputObject $Value -Depth 100 -Compress)
+    $node.Name = $Name
+    return $node
+}
+
+function Set-JsonMember([XElement]$Parent, [string]$Key, [XElement]$Node) {
+    $copy = [XElement]::new($Node)
+    $copy.Name = $Key
+    $old = $Parent.Element($Key)
+    if ($old) { $old.ReplaceWith($copy) } else { $Parent.Add($copy) }
 }
 
 function Write-Atomic([string]$Path, [string]$Content) {
     Assert-VivaldiClosed
     $temp = "$Path.$([guid]::NewGuid()).tmp"
     try {
-        [IO.File]::WriteAllText($temp, $Content)
-        [IO.File]::Move($temp, $Path, $true)
+        [IO.File]::WriteAllText($temp, $Content, $utf8)
+        if ([IO.File]::Exists($Path)) {
+            # PowerShell converts a plain $null string argument to an empty path.
+            [IO.File]::Replace($temp, $Path, [NullString]::Value)
+        } else {
+            [IO.File]::Move($temp, $Path)
+        }
     } finally {
         if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) }
     }
-}
-
-function Get-Section([JsonObject]$Root, [string]$Key) {
-    if (!$Root.ContainsKey($Key)) { $Root[$Key] = [JsonObject]::new() }
-    if ($Root[$Key] -isnot [JsonObject]) { throw "Invalid section $Key" }
-    return ,$Root[$Key]
 }
 
 Assert-VivaldiClosed
@@ -123,53 +164,52 @@ if (!(Test-Path -LiteralPath $prefPath -PathType Leaf)) {
 }
 $prefs = Read-Document $prefPath
 $local = Read-Document $localPath
-$newSections = [JsonArray]::new()
-function Get-TrackedSection([JsonObject]$Parent, [string]$Path) {
+$newSections = Read-JsonText '[]'
+$newSections.Name = 'created'
+function Get-TrackedSection([XElement]$Parent, [string]$Path, [string]$Type = 'object') {
     $key = $Path.Split('.')[-1]
-    if (!$Parent.ContainsKey($key)) { $newSections.Insert(0, [JsonValue]::Create($Path)) }
-    return ,(Get-Section $Parent $key)
+    $section = $Parent.Element($key)
+    if (!$section) {
+        $newSections.AddFirst((New-JsonValue $Path))
+        $section = [XElement]::new([XName]::Get($key))
+        $section.SetAttributeValue('type', $Type)
+        $Parent.Add($section)
+    }
+    if ($section.Attribute('type').Value -ne $Type) { throw "Invalid section $Path" }
+    return $section
 }
 $vivaldi = Get-TrackedSection $prefs 'vivaldi'
 $browser = Get-TrackedSection $local 'browser'
 $themes = Get-TrackedSection $vivaldi 'vivaldi.themes'
 $theme = Read-Document "$PSScriptRoot\theme\sidevaldi-theme.json"
-$themeId = $theme['id'].ToString()
-$flagsKey = 'enabled_labs_experiments'
-if (!$browser.ContainsKey($flagsKey)) {
-    $newSections.Insert(0, [JsonValue]::Create("browser.$flagsKey"))
-    $browser[$flagsKey] = [JsonArray]::new()
-}
-$flags = $browser[$flagsKey]
-if (!$themes.ContainsKey('user')) {
-    $newSections.Insert(0, [JsonValue]::Create('vivaldi.themes.user'))
-    $themes['user'] = [JsonArray]::new()
-}
-$userThemes = $themes['user']
-if ($flags -isnot [JsonArray] -or $userThemes -isnot [JsonArray]) { throw 'Unexpected list format.' }
-$existing = -1
-for ($i = 0; $i -lt $userThemes.Count; $i++) {
-    if ([string]$userThemes[$i]['id'] -eq $themeId) { $existing = $i }
-}
+$theme.Name = 'item'
+$themeId = $theme.Element('id').Value
+if (!$themeId) { throw 'Missing Sidevaldi theme ID.' }
+$flags = Get-TrackedSection $browser 'browser.enabled_labs_experiments' 'array'
+$userThemes = Get-TrackedSection $themes 'vivaldi.themes.user' 'array'
+$existing = $userThemes.Elements() | Where-Object { $_.Element('id').Value -eq $themeId } | Select-Object -Last 1
+$cssFlags = @($flags.Elements() | Where-Object { $_.Value -match '^vivaldi-css-mods(@.*)?$' })
 
 if (Test-Path -LiteralPath $statePath) {
     $state = Read-Document $statePath
 } else {
-    $state = [JsonNode]::Parse('{"original":{},"applied":{},"flags":[],"versions":[]}')
-    $state['created'] = $newSections
-    $state['addedTheme'] = [JsonValue]::Create(($existing -lt 0))
+    $state = Read-JsonText '{"original":{},"applied":{},"flags":[],"versions":[]}'
+    $state.Add($newSections)
+    $state.Add((New-JsonValue ($null -eq $existing) 'addedTheme'))
     if ($otherState) {
         # All profiles in this User Data directory share Local State.
         $shared = Read-Document $otherState.FullName
-        $state['flags'] = $shared['flags'].DeepClone()
-        foreach ($section in $shared['created']) {
-            if ([string]$section -match '^browser(\.|$)') { $newSections.Add($section.DeepClone()) }
+        Set-JsonMember $state 'flags' $shared.Element('flags')
+        foreach ($section in $shared.Element('created').Elements()) {
+            if ($section.Value -match '^browser(\.|$)') { $newSections.Add($section) }
         }
     } else {
-        foreach ($entry in $flags) {
-            if ([string]$entry -match '^vivaldi-css-mods(@.*)?$') { $state['flags'].Add($entry.DeepClone()) }
-        }
+        foreach ($entry in $cssFlags) { $state.Element('flags').Add($entry) }
     }
 }
+$applied = $state.Element('applied')
+$originals = $state.Element('original')
+$versions = $state.Element('versions')
 
 # Record only affected leaf values. Do not replay an old profile on uninstall.
 function Set-Preference([string]$Path, $Value) {
@@ -178,40 +218,40 @@ function Set-Preference([string]$Path, $Value) {
     $prefix = 'vivaldi'
     foreach ($key in $parts[0..($parts.Length - 2)]) {
         $prefix += ".$key"
-        if ($Uninstall -and !$parent.ContainsKey($key)) { return }
+        if ($Uninstall -and !$parent.Element($key)) { return }
         $parent = Get-TrackedSection $parent $prefix
     }
     $key = $parts[-1]
+    $current = $parent.Element($key)
     if ($Uninstall) {
-        if (![JsonNode]::DeepEquals($parent[$key], $state['applied'][$Path])) { return }
-        if ($state['original'].ContainsKey($Path)) {
-            $parent[$key] = $state['original'][$Path]?.DeepClone()
+        # State keys are dotted paths. Compare with the leaf name in Preferences.
+        $expected = [XElement]::new($applied.Element($Path))
+        $expected.Name = $key
+        if (![XNode]::DeepEquals($current, $expected)) { return }
+        if ($originals.Element($Path)) {
+            Set-JsonMember $parent $key $originals.Element($Path)
         } else {
-            [void]$parent.Remove($key)
+            $current.Remove()
         }
     } else {
-        if (!$state['applied'].ContainsKey($Path) -and $parent.ContainsKey($key)) {
-            $state['original'][$Path] = $parent[$key]?.DeepClone()
+        if (!$applied.Element($Path) -and $current) {
+            Set-JsonMember $originals $Path $current
         }
-        $node = [JsonNode]::Parse((ConvertTo-Json -InputObject $Value -Compress))
-        $parent[$key] = $node
-        $state['applied'][$Path] = $node.DeepClone()
+        $node = New-JsonValue $Value
+        Set-JsonMember $parent $key $node
+        Set-JsonMember $applied $Path $node
     }
 }
 
 if ($Uninstall) {
-    foreach ($path in @($state['applied'].GetEnumerator() | ForEach-Object Key)) {
-        Set-Preference $path
-    }
-    if ($existing -ge 0 -and $state['addedTheme'].ToString() -eq 'true') {
-        $userThemes.RemoveAt($existing)
-    }
+    foreach ($entry in $applied.Elements()) { Set-Preference $entry.Name.LocalName }
+    if ($existing -and $state.Element('addedTheme').Value -eq 'true') { $existing.Remove() }
 } else {
     $html = [IO.File]::ReadAllText($window)
     if (!$html.Contains('</body>')) { throw 'Unsupported window.html layout.' }
     $source = [IO.File]::ReadAllText("$PSScriptRoot\js\$js")
     $css = (Get-Item -LiteralPath "$PSScriptRoot\css\sidevaldi.css").DirectoryName
-    if ($existing -lt 0) { $userThemes.Add($theme) }
+    if (!$existing) { $userThemes.Add($theme) }
     Set-Preference 'themes.current' $themeId
     Set-Preference 'theme.schedule.enabled' 0
     Set-Preference 'appearance.css_ui_mods_directory' $css
@@ -223,7 +263,8 @@ if ($Uninstall) {
     Set-Preference 'address_bar.visible' $true
     Set-Preference 'tabs.visible' $true
     # Default to left and keep a user's right-hand layout on refresh.
-    if ($vivaldi['tabs']?['bar']?['position']?.ToString() -ne '2') {
+    $bar = $vivaldi.Element('tabs').Element('bar')
+    if (!$bar -or $bar.Element('position').Value -ne '2') {
         Set-Preference 'tabs.bar.position' 1
     }
     Set-Preference 'tabs.bar.width' 224
@@ -235,37 +276,33 @@ if ($Uninstall) {
     Set-Preference 'toolbars.tabbar_after' @('WorkspaceButton','TabButton','NewTab')
 }
 
-for ($i = $flags.Count - 1; $i -ge 0; $i--) {
-    if ([string]$flags[$i] -match '^vivaldi-css-mods(@.*)?$') { $flags.RemoveAt($i) }
-}
+foreach ($entry in $cssFlags) { $entry.Remove() }
+if (!$Uninstall -or $otherState) { $flags.Add((New-JsonValue $flag)) }
 if ($Uninstall) {
     if ($otherState) {
-        $flags.Add([JsonValue]::Create($flag))
         # The last profile to uninstall removes the shared window script.
         $shared = Read-Document $otherState.FullName
-        foreach ($build in $state['versions']) {
-            if ([string]$build -notin @($shared['versions'] | ForEach-Object { [string]$_ })) {
-                $shared['versions'].Add($build.DeepClone())
-            }
+        $sharedVersions = $shared.Element('versions')
+        foreach ($build in $versions.Elements()) {
+            if ($build.Value -notin $sharedVersions.Elements().Value) { $sharedVersions.Add($build) }
         }
-        Write-Atomic $otherState.FullName ($shared.ToJsonString())
+        Write-Atomic $otherState.FullName (ConvertTo-JsonText $shared)
     } else {
-        foreach ($entry in $state['flags']) { $flags.Add($entry.DeepClone()) }
+        foreach ($entry in $state.Element('flags').Elements()) { $flags.Add($entry) }
     }
     # Children precede their parents. Keep any section with new user data.
-    foreach ($section in $state['created']) {
-        $keys = ([string]$section).Split('.')
-        $parent = if ($keys[0] -eq 'browser') { ,$local } else { ,$prefs }
-        for ($i = 0; $i -lt $keys.Length - 1 -and $null -ne $parent; $i++) {
-            $parent = $parent[$keys[$i]]
+    foreach ($section in $state.Element('created').Elements()) {
+        $keys = $section.Value.Split('.')
+        $parent = if ($keys[0] -eq 'browser') { $local } else { $prefs }
+        foreach ($key in $keys) {
+            $parent = $parent.Element($key)
+            if (!$parent) { break }
         }
-        if ($null -ne $parent -and $parent[$keys[-1]].Count -eq 0) {
-            [void]$parent.Remove($keys[-1])
-        }
+        if ($parent -and !$parent.HasElements) { $parent.Remove() }
     }
-    foreach ($item in $state['versions']) {
+    foreach ($item in $versions.Elements()) {
         if ($otherState) { break }
-        $build = [string]$item
+        $build = $item.Value
         if ($build -notmatch '^\d+\.\d+\.\d+\.\d+$') { throw 'Invalid version in backup.' }
         $folder = "$Application\$build\resources\vivaldi"
         $file = "$folder\window.html"
@@ -277,7 +314,6 @@ if ($Uninstall) {
         }
     }
 } else {
-    $flags.Add([JsonValue]::Create($flag))
     [void][IO.Directory]::CreateDirectory($backup)
     $original = "$backup\window-$version.html"
     if (![IO.File]::Exists($original)) {
@@ -286,15 +322,15 @@ if ($Uninstall) {
         }
         [IO.File]::Copy($window, $original)
     }
-    if ($version -notin @($state['versions'] | ForEach-Object { [string]$_ })) {
-        $state['versions'].Add([JsonValue]::Create($version))
+    if ($version -notin $versions.Elements().Value) {
+        $versions.Add((New-JsonValue $version))
     }
-    Write-Atomic $statePath ($state.ToJsonString())
+    Write-Atomic $statePath (ConvertTo-JsonText $state)
     Write-Atomic "$resources\$js" $source
     if (!$html.Contains($tag)) { Write-Atomic $window ($html.Replace('</body>', "$tag</body>")) }
 }
-Write-Atomic $localPath ($local.ToJsonString())
-Write-Atomic $prefPath ($prefs.ToJsonString())
+Write-Atomic $localPath (ConvertTo-JsonText $local)
+Write-Atomic $prefPath (ConvertTo-JsonText $prefs)
 if ($Uninstall) {
     [IO.File]::Delete($statePath)
     Write-Output "Removed Sidevaldi. Original window backups remain in $backup."
