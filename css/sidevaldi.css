@@ -95,8 +95,18 @@
      Vivaldi's inline max-height assumes 31px rows and a multi-line pin grid. */
   & #tabs-container {
     min-width: 0;
+    /* Reserve the toggle's cell even if the native toolbar is empty or remounts. */
+    display: grid;
+    grid-template:
+      "label  label"  auto
+      "before before" auto
+      "strip  strip"  minmax(0, 1fr)
+      "after  toggle" 36px / minmax(0, 1fr) 38px;
+    & > #tabbar-toplevel-label { grid-area: label; }
+    & > .toolbar-tabbar-before { grid-area: before; }
     & > .resize {
-      flex: 1 1 0;
+      grid-area: strip;
+      min-width: 0;
       min-height: 0;
       max-height: none !important;
     }
@@ -136,15 +146,27 @@
       }
     }
     & .toolbar-tabbar-after {
+      grid-area: after;
       display: flex;
-      flex: 0 0 36px;
+      min-width: 0;
+      min-height: 0;
       flex-flow: row nowrap;
       align-items: center;
       justify-content: flex-start;
       gap: 4px;
-      padding: 4px 6px;
+      padding: 4px 0 4px 6px;
+      overflow: auto hidden;
+      scrollbar-width: none;
       & .tabbar-nested-buttons { display: contents; }
-      & .button-toolbar, & .button-toolbar > button {
+      & .button-toolbar.toolbar-spacer-flexible {
+        display: flex;
+        flex: 1 1 0;
+      }
+      & .button-icon { flex: 0 0 28px; height: 28px; }
+      & :is(.button-title, .button-toolbar-menu-indicator) { display: none; }
+    }
+    & :is(:where(.toolbar-tabbar-after) .button-toolbar, .sv-toggle) {
+      &, & > button {
         flex: 0 0 28px;
         width: 28px;
         min-width: 0;
@@ -155,15 +177,26 @@
         align-items: center;
         border-radius: 6px;
       }
-      & .button-toolbar > button {
+      & > button {
         color: var(--sv-muted);
         background: transparent;
         &:hover { color: var(--sv-ink); background: var(--sv-hover); }
       }
-      & .button-icon { flex: 0 0 28px; height: 28px; }
-      & :is(.button-title, .button-toolbar-menu-indicator) { display: none; }
-      & .sv-toggle { display: flex !important; margin-left: auto; }
     }
+    & > .sv-toggle {
+      grid-area: toggle;
+      display: flex !important;
+      place-self: center end;
+      margin-right: 6px;
+      -webkit-app-region: no-drag;
+      & > button { border: 0; }
+    }
+  }
+
+  /* Keep empty drop targets and flexible spacers usable in the editor. */
+  &.toolbar-edit-mode #tabs-container .toolbar-tabbar-after {
+    min-height: 32px;
+    & .toolbar-spacer-flexible { min-width: 28px; }
   }
 
   /* Four buttons, three gaps and the footer's two 6px insets. */
@@ -174,15 +207,24 @@
     & > .SlideBar { display: none; }
     & .sv-chevron { transform: scaleX(-1); transform-origin: 11.25px center; }
     & #tabs-container {
+      grid-template:
+        "label"  auto
+        "before" auto
+        "strip"  minmax(0, 1fr)
+        "after"  auto
+        "toggle" 36px / minmax(0, 1fr);
+      & > .sv-toggle { justify-self: center; margin-right: 0; }
       & .toolbar-tabbar-after {
         /* Vivaldi's size container otherwise measures only the padding. */
         container-type: normal;
-        flex: 0 0 auto;
+        padding: 4px 0 0;
+        max-height: 50vh;
+        overflow: hidden auto;
         flex-direction: column;
         align-items: center;
         & .newtab { order: -2; }
         & .tabs-button { order: -1; }
-        & .sv-toggle { margin-left: 0; order: 1; }
+        & .button-toolbar.toolbar-spacer-flexible { display: none; }
       }
       & .tab-strip {
         min-width: 0; /* Vivaldi's overflow state otherwise reserves 46px. */

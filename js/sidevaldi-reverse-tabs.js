@@ -20,8 +20,8 @@
   let pointer, hovered, dropTarget, dropTimer;
   let visualBlocks;
 
-  // Keep the native toolbar buttons and Vivaldi's saved width intact. The UI
-  // can remount the footer independently of the tab strip.
+  // Keep the toggle outside the toolbar. Vivaldi rebuilds and reorders its
+  // button groups during customization, even when the toolbar itself survives.
   const toggle = document.createElement('div');
   toggle.className = 'button-toolbar sv-toggle';
   // The window script is shared by profiles, but the CSS is profile-specific.
@@ -53,12 +53,11 @@
 
   function syncFooter() {
     const root = container?.closest(sidebar);
-    const footer = root?.querySelector('#tabs-container .toolbar-tabbar-after');
-    if (!footer) {
+    if (!root) {
       toggle.remove();
       return;
     }
-    if (toggle.parentElement !== footer) footer.append(toggle);
+    if (toggle.parentElement !== container.parentElement) container.parentElement.append(toggle);
     root.toggleAttribute('data-sv-collapsed', collapsed);
     const label = collapsed ? 'Expand tab sidebar' : 'Collapse tab sidebar';
     if (button.title !== label) {
