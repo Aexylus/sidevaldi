@@ -98,11 +98,13 @@
   // Use the same visual blocks for hit testing and insertion. Accordion
   // members keep their native order, so only the outer edges are gaps.
   function urlTarget(event) {
-    const types = event.dataTransfer?.types;
+    const types = event.dataTransfer?.types.map(type => type.toLowerCase());
     if (dragging || !visualBlocks || !container?.contains(event.target) ||
-        !types?.some(type => ['text/uri-list', 'url', 'text/plain'].includes(type.toLowerCase())) ||
-        types.includes('vivaldi/x-tab-entries') || types.includes('Files') ||
+        !types || types.includes('vivaldi/x-tab-entries') ||
         event.target.closest('.is-pinned, .in-pinbox, .pinned-group, .tab.pinned')) return;
+    // Chromium advertises Files alongside the link URI for dragged images.
+    const hasURI = types.includes('text/uri-list') || types.includes('url');
+    if (!hasURI && (types.includes('files') || !types.includes('text/plain'))) return;
     const strip = event.target.closest('.tab-strip');
     if (!strip || strip !== container.querySelector('.tab-strip')) return;
 
